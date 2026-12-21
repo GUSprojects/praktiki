@@ -68,3 +68,21 @@ button:active{transform:scale(.98)}
 .evening #screen{margin:20px auto 0;max-width:420px}
 .evening h1{text-wrap:balance}
 .evening .stack{margin-top:28px}
+
+.fields label{grid-template-columns:minmax(0,1fr)}
+.dates input{font-variant-numeric:tabular-nums;max-width:100%;padding-inline:9px}
+.dates input::-webkit-date-and-time-value{text-align:left;margin:0}
+@media(max-width:410px){.dates{grid-template-columns:minmax(0,1fr);gap:0}}
+.schedule{overflow-anchor:none}
+.plan.checkable{grid-template-columns:44px 5ch minmax(0,1fr);align-items:start;gap:10px;padding-block:16px}
+.task-check{display:grid;place-items:center;cursor:pointer;width:44px;height:44px;margin-top:-10px}
+.task-check input{width:22px;height:22px;min-height:0;margin:0;padding:0;cursor:pointer;accent-color:var(--accent)}
+.plan.completed :is(time,h2,p){color:#929292;text-decoration:line-through;text-decoration-thickness:1px}
+.plan.completed input{accent-color:#929292}
+@media(max-width:480px){
+.plan.checkable{grid-template-columns:44px minmax(0,1fr);gap:4px 6px}
+.checkable .task-check{grid-row:1/3}
+.checkable time,.checkable>div{grid-column:2}
+.checkable time{font-size:16px}
+}
+@media(prefers-reduced-motion:no-preference){.plan :is(time,h2,p){transition:color .22s}}

@@ -2,11 +2,11 @@
 // Separate caches for projects hosted on the same GitHub Pages origin.
 const scope = self.registration.scope;
 const prefix = 'guide-life-' + scope + '-';
-const version = prefix + '2';
+const version = prefix + 'edition-5';
 const files = [
   'index.html', '003/index.html', '003/app.js', 'app.webmanifest',
-  'assets/base.css', 'assets/sky.js', 'assets/storage.js', 'assets/install.js',
-  'assets/sign.svg', 'assets/icons/touch.png', 'assets/icons/app-192.png',
+  'assets/edition.css', '004/style.css', '004/Inter.woff2', 'assets/sky.js', 'assets/storage.js', 'assets/edition.js',
+  'assets/icons/touch.png', 'assets/icons/app-192.png',
   'assets/icons/app-512.png', 'assets/icons/maskable.png'
 ];
 const resources = new Set(files.map(path => new URL(path, scope).href));
@@ -15,6 +15,7 @@ self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(version);
     await cache.addAll([...resources].map(url => new Request(url,{cache:'reload'})));
+    await self.skipWaiting();
   })());
 });
 

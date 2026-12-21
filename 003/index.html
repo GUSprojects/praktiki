@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101c29">
+  <link rel="manifest" href="../app.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="../assets/icons/touch.png">
+  <meta name="apple-mobile-web-app-title" content="Разгрузка">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <script defer src="../assets/install.js"></script>
+  <title>003. Разгрузка · Практики</title>
+  <meta name="description" content="Запиши, что не выходит из головы, наметь следующий шаг и переключись на отдых после работы или учёбы.">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="../assets/sign.svg">
+  <link rel="stylesheet" href="../assets/base.css">
+  <script defer src="../assets/sky.js"></script>
+  <script defer src="../assets/storage.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <noscript>Для практики включи JavaScript в браузере.</noscript>
+  <aside id="warning" role="alert" hidden>Записи могут пропасть после закрытия страницы.
+    <button data-act="backup">Скопировать записи</button>
+  </aside>
+  <main id="practice">
+    <canvas class="sky" aria-hidden="true" width="780" height="444"></canvas>
+    <section id="screen"></section>
+  </main>
+  <footer>
+    <a href="../index.html">Практики</a>
+    <button data-act="about">О практике</button>
+  </footer>
+  <dialog id="about" aria-labelledby="title-info">
+    <form method="dialog"><button class="close">Закрыть</button></form>
+    <h2 id="title-info">003. Разгрузка</h2>
+    <p>Перед отдыхом выпиши то, что занимает мысли. Для дел выбери один посильный шаг и время. Всё остальное можно оставить без плана.</p>
+    <details>
+      <summary>Установка и работа без сети</summary>
+      <p id="offline-status" role="status">Готовим приложение для работы без сети…</p>
+      <div id="install-help">
+        <button class="next" id="install-app" hidden>Установить «Разгрузку»</button>
+        <details id="apple">
+          <summary>iPhone</summary>
+          <p>Открой ссылку в Safari. Нажми «Поделиться», затем «На экран Домой». Если есть переключатель «Открыть как веб-приложение», включи его и нажми «Добавить».</p>
+        </details>
+        <details id="android">
+          <summary>Android</summary>
+          <p>Открой ссылку в Chrome. В меню ⋮ выбери «Установить приложение» или «Добавить на главный экран», затем подтверди установку.</p>
+        </details>
+        <p>В первый раз запусти приложение с иконки при подключении к интернету. Записи из браузера могут не перенестись, поэтому важный план лучше скопировать заранее.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Почему это может помочь?</summary>
+      <p>В экспериментах конкретный план помогал реже отвлекаться на незавершённые дела во время другой задачи. <a href="https://doi.org/10.1037/a0024192" target="_blank" rel="noopener noreferrer">Masicampo и Baumeister, 2011</a></p>
+      <p>План о том, когда, где и как вернуться к делу, помогал переключиться после работы прежде всего тем сотрудникам, которым это обычно давалось трудно. <a href="https://doi.org/10.1111/joop.12137" target="_blank" rel="noopener noreferrer">Smit, 2016</a></p>
+      <p>Исследователи выделили четыре стороны восстановления — отвлечение от работы, расслабление, освоение нового и свободу распоряжаться своим временем. На них опираются варианты отдыха. <a href="https://doi.org/10.1037/1076-8998.12.3.204" target="_blank" rel="noopener noreferrer">Sonnentag и Fritz, 2007</a></p>
+      <p>Примеры занятий и применение к учёбе мы предложили сами. В этих исследованиях сам сайт не проверяли.</p>
+    </details>
+    <details>
+      <summary>Где хранятся записи?</summary>
+      <p>На этом устройстве, в приложении или браузере, где ты их вводишь. При доступном хранилище мы автоматически сохраняем черновик и последний план. Текст не отправляется на сервер. Любой, кто откроет приложение или сайт в этом профиле браузера, сможет увидеть записи.</p>
+      <p>При переходе из Telegram в другой браузер записи могут быть недоступны. Очистка данных сайта и закрытие приватных вкладок могут удалить их. Если план важен, скопируй его.</p>
+      <button data-act="delete" class="danger">Удалить мои записи</button>
+    </details>
+  </dialog>
+  <dialog id="prompt" aria-labelledby="question"></dialog>
+  <span role="status" id="notice"></span>
+</body>
+</html>

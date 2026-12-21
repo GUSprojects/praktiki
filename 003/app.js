@@ -89,8 +89,8 @@ function home() {
     review(true);
   } else inputView();
 }
-function rowHTML(text) {
-  return `<li class="entry">
+function rowHTML(text, slot = -1) {
+  return `<li class="entry" data-slot="${slot}">
     <span aria-hidden="true"></span>
     <textarea class="grow thought" rows="1" enterkeyhint="next" autocomplete="off" spellcheck="false" placeholder="Например, доклад">${esc(text)}</textarea>
     <button type="button" data-act="remove" class="remove">×</button>
@@ -106,9 +106,16 @@ function numberRows() {
 function inputView() {
   // Keep the original newline-separated storage format for older drafts.
   const rows = (data.draft?.raw || '').split('\n');
+  const draft = data.draft;
+  const pool = new Set(draft?.items.map((_,i)=>i));
+  const slots = draft?.slots || rows.map(text=>{
+    const index = [...pool].find(i=>draft.items[i].text===text.trim());
+    pool.delete(index);
+    return index ?? -1;
+  });
   show('input', `<h1 id="thought">Какие дела на завтра?</h1>
     <div class="fields">
-      <ol class="entries" aria-labelledby="thought">${rows.map(rowHTML).join('')}</ol>
+      <ol class="entries" aria-labelledby="thought">${rows.map((text,i)=>rowHTML(text,slots[i])).join('')}</ol>
       <div class="entry-tools">
         <button type="button" data-act="add"><span aria-hidden="true">+</span> Ещё дело</button>
         <span class="small" id="saved">${store.failed ? '' : storageHint}</span>
@@ -122,7 +129,8 @@ function readRows() {
 }
 function saveRows() {
   const raw = readRows();
-  data.draft = raw.trim() ? {...data.draft, items:data.draft?.items || [], raw, stage:'input'} : null;
+  const slots = Array.from(document.querySelectorAll('.entry'), row=>Number(row.dataset.slot));
+  data.draft = raw.trim() || data.draft?.items.length ? {...data.draft, slots, items:data.draft?.items || [], raw, stage:'input'} : null;
   $('#saved').textContent = save() && !store.failed ?
     (data.draft ? (inApp ? 'Сохранено на устройстве' : 'Сохранено в браузере') : storageHint) : '';
 }
@@ -164,12 +172,17 @@ function parse() {
     return notice('Добавь хотя бы одно дело');
   }
   const d = data.draft;
-  // Match unchanged lines, including repeated ones, without assigning old answers to new thoughts.
-  const pool = [...d.items];
-  d.items = texts.map(text => {
-    const match = pool.findIndex(item => item.text === text);
-    return match < 0 ? {text, action:'',date:'',time:'',place:'',skip:false} : pool.splice(match,1)[0];
-  });
+  // Keep a row's schedule even when its title changes or duplicate rows are removed.
+  const old = d.items;
+  d.slots = [];
+  d.items = [];
+  for (const row of document.querySelectorAll('.entry')) {
+    const text = row.querySelector('textarea').value.trim();
+    d.slots.push(text ? d.items.length : -1);
+    if (!text) continue;
+    const previous = old[Number(row.dataset.slot)];
+    d.items.push(previous ? {...previous,text} : {text,action:'',date:tomorrow(),time:'',place:'',skip:false});
+  }
   step(0);
 }
 function dayString(date) {
@@ -190,6 +203,7 @@ function validDay(value) {
 }
 function upcoming(date, time) {
   if (!validDay(date) || !clockTime(time)) return false;
+  time = clockTime(time);
   const when = new Date(date+'T'+time);
   // Reject nonexistent local times during a daylight-saving transition.
   return when > new Date() && dayString(when) === date &&
@@ -197,14 +211,9 @@ function upcoming(date, time) {
 }
 // Keep the numeric keyboard and 24-hour display even on devices set to AM/PM.
 function clockTime(value) {
-  const parts = value.match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+  const raw = String(value || '').trim().replace(/[.,]/g,':');
+  const parts = raw.match(/^([01]?\d|2[0-3]):?([0-5]\d)$/);
   return parts ? parts[1].padStart(2,'0')+':'+parts[2] : null;
-}
-function timeInput(value) {
-  if (/^[3-9]\d{1,2}$/.test(value)) value = value.slice(0,1)+':'+value.slice(1);
-  if (/^\d{3,4}$/.test(value)) value = value.slice(0,2)+':'+value.slice(2);
-  if (value === '' || /^([01]?\d|2[0-3])(:([0-5]\d?)?)?$/.test(value)) return value;
-  return null;
 }
 function validateSchedule(fields) {
   const {date,time} = fields;
@@ -222,10 +231,7 @@ function step(index) {
   d.index = index;
   d.stage = 'step';
   const item = d.items[index];
-  item.date ||= tomorrow();
-  if (!validDay(item.date)) item.date = '';
-  item.time = timeInput(item.time) ?? '';
-  if (clockTime(item.time) && !upcoming(item.date,clockTime(item.time))) item.time = '';
+  if (item.date == null || (item.date === '' && !item.dateEdited)) item.date = tomorrow();
   save();
   const next = index+1 === d.items.length ? 'К плану' : 'Дальше';
   show('step', `<h1>${esc(item.text)}</h1>
@@ -234,7 +240,7 @@ function step(index) {
         <label>С чего начнёшь?<textarea rows="1" class="grow" name="action" required placeholder="Одно конкретное действие">${esc(item.action)}</textarea></label>
         <div class="dates">
           <label>Когда?<input aria-label="Дата" type="date" name="date" required min="${earliestDay()}" max="9999-12-31" value="${esc(item.date)}"></label>
-          <label>Время (24 ч)<input type="text" name="time" inputmode="numeric" placeholder="ЧЧ:ММ" required value="${esc(item.time)}"></label>
+          <label>Время (24 ч)<input type="text" name="time" inputmode="numeric" placeholder="09:30" required value="${esc(item.time)}"></label>
         </div>
         <label>Где? Можно пропустить<input name="place" value="${esc(item.place)}"></label>
       </div>
@@ -267,7 +273,7 @@ function formatDay(item) {
   return day;
 }
 function ordered(items) {
-  return items.filter(i => !i.skip).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  return items.filter(i => !i.skip).sort((a,b)=>Number(!!a.completed)-Number(!!b.completed)||(a.date+a.time).localeCompare(b.date+b.time));
 }
 function review(saved=false) {
   const d = saved ? data.plan : data.draft;
@@ -276,7 +282,9 @@ function review(saved=false) {
   const entries = ordered(d.items);
   const notes = d.items.filter(i=>i.skip);
   const body = entries.map(item => {
-    return `<div class="plan"><time datetime="${esc(item.date)}T${esc(item.time)}">${esc(item.time)}</time>
+    const index = d.items.indexOf(item);
+    const check = saved ? `<label class="task-check"><input type="checkbox" data-complete="${index}" aria-label="${esc(item.text)} в ${esc(item.time)}" ${item.completed?'checked':''}></label>` : '';
+    return `<div class="plan${saved?' checkable':''}${item.completed?' completed':''}" data-task="${index}">${check}<time datetime="${esc(item.date)}T${esc(item.time)}">${esc(item.time)}</time>
       <div><h2>${esc(item.text)}</h2>
       ${item.action.trim()!==item.text.trim()?`<p>${esc(item.action)}</p>`:''}
       <p class="sub">${esc(formatDay(item))}${item.place.trim()?' · '+esc(item.place):''}</p></div></div>`;
@@ -287,9 +295,34 @@ function review(saved=false) {
     : actions(main('finish','Сохранить план'),minor(button('edit','Изменить'),button('copy','Скопировать план')));
   const tomorrowOnly = entries.length && entries.every(i=>i.date===tomorrow());
   const title = saved ? (tomorrowOnly ? 'План на завтра' : 'Мой план') : 'Проверь план';
-  show(saved?'view':'review', `<h1>${title}</h1>`+body+thoughts+controls);
+  show(saved?'view':'review', `<h1>${title}</h1>`+`<div class="schedule">${body}</div>`+thoughts+controls);
 }
 
+function toggleTask(box) {
+  const index = Number(box.dataset.complete);
+  const items = data.plan.items;
+  const group = box.closest('.schedule');
+  const rows = Array.from(group.children);
+  const before = new Map(rows.map(row=>[row,row.getBoundingClientRect().top]));
+  const byItem = new Map(rows.map(row=>[items[Number(row.dataset.task)],row]));
+  items[index].completed = box.checked;
+  save();
+  const active = byItem.get(items[index]);
+  active.classList.toggle('completed',box.checked);
+  const sequence = ordered(items).map(item=>byItem.get(item));
+  const next = sequence[sequence.indexOf(active)+1] || null;
+  if (active.nextElementSibling !== next) group.insertBefore(active,next);
+  if (document.activeElement !== box) box.focus({preventScroll:true});
+  const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const row of rows) {
+    row.getAnimations?.().forEach(animation=>animation.cancel());
+    const dy = before.get(row)-row.getBoundingClientRect().top;
+    if (motion && dy && row.animate) {
+      row.animate([{transform:'translateY('+dy+'px)'},{transform:'translateY(0)'}],
+        {duration:row===active?420:320,easing:'cubic-bezier(.22,.72,.18,1)'});
+    }
+  }
+}
 function checkDraftTimes() {
   const index = data.draft.items.findIndex(item => !item.skip && !upcoming(item.date,item.time));
   if (index < 0) return true;
@@ -321,7 +354,7 @@ function resume() {
 function textOf(record) {
   if (!record) return '';
   const planned = ordered(record.items).map(i=>
-    `${i.date} ${i.time} — ${i.text}${i.text===i.action?"":" — "+i.action}${i.place ? ' ('+i.place+')' : ''}`);
+    `${i.completed?'✓ ':''}${i.date} ${i.time} — ${i.text}${i.text===i.action?"":" — "+i.action}${i.place ? ' ('+i.place+')' : ''}`);
   const notes = record.items.filter(i => i.skip).map(i=>i.text);
   return [...planned,...(notes.length ? ['Заметки',...notes] : [])].join('\n');
 }
@@ -370,45 +403,28 @@ document.addEventListener('input', event => {
     saveRows();
   } else if (el.form?.id === 'answer') {
     if (el.classList.contains('grow')) grow(el);
-    const item = data.draft.items[data.draft.index];
-    const fields = el.form.elements;
-    if (el.name === 'time') {
-      const value = timeInput(el.value);
-      if (value == null) {
-        el.value = item.time;
-        notice('Часы от 00 до 23, минуты от 00 до 59.');
-        return;
-      }
-      if (value !== el.value) el.value = value;
-    }
-    if (el.name === 'time' || el.name === 'date') {
-      const date = fields.date.value;
-      const time = clockTime(fields.time.value);
-      item.date = validDay(date) ? date : '';
-      if (item.date && time && !upcoming(item.date,time)) {
-        fields.time.value = '';
-        notice('Выбери время в будущем.');
-      }
-      item.time = fields.time.value;
-      validateSchedule(fields);
-    } else item[el.name] = el.value;
-    save();
+    persistField(el);
   }
 });
+function persistField(el) {
+  if (current !== 'step' || el.form?.id !== 'answer' || !el.name) return;
+  const item = data.draft.items[data.draft.index];
+  if (el.name === 'date') item.dateEdited = true;
+  item[el.name] = el.value;
+  if (el.name === 'time' || el.name === 'date') validateSchedule(el.form.elements);
+  save();
+}
 document.addEventListener('focusout', event => {
   const el = event.target;
-  if (el.form?.id !== 'answer') return;
-  if (el.name === 'date' && el.value && !validDay(el.value)) {
-    el.value = '';
-    notice('Выбери доступную дату в календаре.');
-  }
-  if (el.name !== 'time') return;
+  if (el.form?.id !== 'answer' || el.name !== 'time') return;
   const time = clockTime(el.value);
-  if (time && time !== el.value) {
-    el.value = time;
-    data.draft.items[data.draft.index].time = time;
-    save();
-  }
+  if (time) el.value = time;
+  persistField(el);
+});
+document.addEventListener('change', event => {
+  const el = event.target;
+  if (el.matches('[data-complete]')) toggleTask(el);
+  else persistField(el);
 });
 document.addEventListener('submit', event => {
   if (event.target.id !== 'answer') return;

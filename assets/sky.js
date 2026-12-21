@@ -21,7 +21,7 @@
     ctx.beginPath();
     ctx.rect(0, 0, 260, horizon);
     ctx.clip();
-    ctx.fillStyle = '#ffd294';
+    ctx.fillStyle = '#efc183';
     ctx.beginPath();
     ctx.arc(130, horizon - radius + 2 + 29*sink, radius, 0, 2*Math.PI);
     ctx.fill();
@@ -46,8 +46,8 @@
         ctx.globalAlpha = alpha;
         ctx.stroke();
       }
-      wave(offset,width,'#93e5ce',(.92-.125*i)*(i<2?1:k),1.1-i*.08);
-      if (i && k) wave(k*6*sin(i*4-drift*3.2),(23-i*3.5)*k,'#ffd294',k*(1-i*.08),1.32);
+      wave(offset,width,'#82b497',(.92-.125*i)*(i<2?1:k),1.1-i*.08);
+      if (i && k) wave(k*6*sin(i*4-drift*3.2),(23-i*3.5)*k,'#efc183',k*(1-i*.08),1.32);
     }
     ctx.globalAlpha = 1;
   }

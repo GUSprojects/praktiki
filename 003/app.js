@@ -38,11 +38,19 @@ function show(id, content, sunsetMode=false) {
     old.removeAttribute('id');
     old.inert = true;
     Object.assign(old.style,{position:'fixed', left:rect.left+'px', top:rect.top+'px',
-      width:rect.width+'px', textAlign:'center', overflowWrap:'anywhere', pointerEvents:'none'});
+      width:rect.width+'px', textAlign:'left', overflowWrap:'anywhere', pointerEvents:'none'});
     document.body.append(old);
     const dissolve = old.animate([{opacity:1},{opacity:0,transform:'translateY(-16px)'}],
       {duration:440,easing:'ease-in-out',fill:'forwards'});
     dissolve.onfinish = () => old.remove();
+  }
+  const stage = ['input','step','review'].indexOf(id)+1;
+  const meter = $('.step');
+  meter.hidden = !stage;
+  $('#intro').hidden = id !== 'input';
+  if (stage) {
+    meter.querySelector('span').textContent = 'Шаг '+stage+' из 3';
+    meter.querySelector('progress').value = stage;
   }
   current = id;
   practice.classList.toggle('evening', sunsetMode);
@@ -78,7 +86,7 @@ function home() {
     show('home', `<h1>Продолжим?</h1><p class="sub">Остался черновик разгрузки.</p>
       ${actions(main('resume','Продолжить'), minor(button('fresh','Начать заново'),planLink()))}`);
   } else if (data.plan) {
-    show('home', `<h1>Разгрузка</h1>${actions(main('fresh','Начать заново'), planLink())}`);
+    show('home', `<h1>План сохранён</h1>${actions(main('fresh','Начать заново'), planLink())}`);
   } else inputView();
 }
 function rowHTML(text) {
@@ -98,7 +106,7 @@ function numberRows() {
 function inputView() {
   // Keep the original newline-separated storage format for older drafts.
   const rows = (data.draft?.raw || '').split('\n');
-  show('input', `<h1 id="thought">Что не выходит<br>из головы?</h1>
+  show('input', `<h1 id="thought">Что не выходит из головы?</h1>
     <div class="fields">
       <ol class="entries" aria-labelledby="thought">${rows.map(rowHTML).join('')}</ol>
       <div class="entry-tools">

@@ -13,15 +13,31 @@ function practiceStat(name) {
   fetch('https://gateway.umami.is/api/send',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,body:JSON.stringify({type:'event',payload})}).catch(()=>{});
 }
 function initPracticeStats() {
-  if (!statsOpt) return;
-  statsOpt.checked=statsAllowed();
-  if (navigator.doNotTrack==='1' || navigator.globalPrivacyControl) { statsOpt.disabled=true; return; }
-  statsOpt.addEventListener('change',()=>{
-    try { localStorage.setItem(statsKey,statsOpt.checked?'yes':'no'); }
-    catch { statsOpt.checked=false; return; }
-    if (statsOpt.checked) practiceStat('opened');
-  });
-  practiceStat('opened');
+  const settingsOpt=document.getElementById('stats-settings-opt');
+  const prompt=statsOpt?.closest('.stats-choice');
+  if (!statsOpt || !settingsOpt || !prompt) return;
+  let opened=false;
+  function sync() {
+    const enabled=statsAllowed();
+    const blocked=navigator.doNotTrack==='1'||!!navigator.globalPrivacyControl;
+    statsOpt.checked=settingsOpt.checked=enabled;
+    statsOpt.disabled=settingsOpt.disabled=blocked;
+    prompt.hidden=enabled||blocked;
+    if (enabled && !opened && navigator.onLine) {
+      opened=true;
+      practiceStat('opened');
+    }
+  }
+  for (const input of [statsOpt,settingsOpt]) {
+    input.addEventListener('change',()=>{
+      try { localStorage.setItem(statsKey,input.checked?'yes':'no'); }
+      catch { /* No consent persists if storage is unavailable. */ }
+      sync();
+    });
+  }
+  window.addEventListener('storage',event=>{if(event.key===statsKey)sync()});
+  window.addEventListener('online',sync);
+  sync();
 }
 
 const $ = selector => document.querySelector(selector);

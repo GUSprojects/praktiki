@@ -1,5 +1,5 @@
 const prefix='praktiki-004:'+self.registration.scope+':';
-const version=prefix+'1';
+const version=prefix+'2';
 const assets=['./','./index.html','./style.css','./app.js','./app.webmanifest','./Inter.woff2','./180.png','./192.png','./512.png','./mask.png'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(version);

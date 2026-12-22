@@ -2,7 +2,7 @@
 // Separate caches for projects hosted on the same GitHub Pages origin.
 const scope = self.registration.scope;
 const prefix = 'guide-life-' + scope + '-';
-const version = prefix + 'edition-8';
+const version = prefix + 'edition-9';
 const files = [
   'index.html', '003/index.html', '003/app.js', 'app.webmanifest',
   'assets/edition.css', '004/style.css', '004/Inter.woff2', 'assets/sky.js', 'assets/storage.js', 'assets/edition.js',

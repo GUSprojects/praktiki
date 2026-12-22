@@ -1,4 +1,29 @@
 'use strict';
+// Optional, cookieless usage counts; never read or send practice records.
+const statsKey = 'praktiki.analytics-consent.v1';
+const statsOpt = document.getElementById('stats-opt');
+const statsAllowed = () => {
+  try { return localStorage.getItem(statsKey)==='yes' && navigator.doNotTrack!=='1' && !navigator.globalPrivacyControl; }
+  catch { return false; }
+};
+function practiceStat(name) {
+  if (!statsAllowed() || !navigator.onLine || location.hostname!=='gusprojects.github.io') return;
+  if (name!=='opened' && name!=='completed') return;
+  const payload={website:'13283405-05de-4787-84f5-2c279dfe8534',hostname:'gusprojects.github.io',url:'/praktiki/004/',name:'practice_004_'+name};
+  fetch('https://gateway.umami.is/api/send',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,body:JSON.stringify({type:'event',payload})}).catch(()=>{});
+}
+function initPracticeStats() {
+  if (!statsOpt) return;
+  statsOpt.checked=statsAllowed();
+  if (navigator.doNotTrack==='1' || navigator.globalPrivacyControl) { statsOpt.disabled=true; return; }
+  statsOpt.addEventListener('change',()=>{
+    try { localStorage.setItem(statsKey,statsOpt.checked?'yes':'no'); }
+    catch { statsOpt.checked=false; return; }
+    if (statsOpt.checked) practiceStat('opened');
+  });
+  practiceStat('opened');
+}
+
 const $=id=>document.getElementById(id);
 const reasons=[
  ['Не знаю, с чего начать','Найди один вопрос, без ответа на который трудно двигаться дальше. Запиши его или задай тому, кто может помочь.','Выписать из задания требования к докладу'],
@@ -54,7 +79,7 @@ function render(){
   field('action','записать первый тезис','Начать','do');back('done');break;
  case 'do':
   title('Сейчас одно действие');add('p',s.task,'muted');card('Твой шаг',s.action);
-  button('Выполнено',()=>{s.last=s.action;s.action='';go('done')});
+  button('Выполнено',()=>{if(!s.last)practiceStat('completed');s.last=s.action;s.action='';go('done')});
   button('Изменить действие',()=>go(s.last?'next':'action'),'link');break;
  case 'done':
   title('Шаг выполнен');card(s.task,s.last);add('p','Можно продолжить или на этом остановиться.','muted');
@@ -64,6 +89,7 @@ function render(){
  }
 }
 render();
+initPracticeStats();
 $('science').onclick=()=>$('research').showModal();
 const ua=navigator.userAgent;
 const apple=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);

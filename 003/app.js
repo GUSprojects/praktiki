@@ -1,4 +1,29 @@
 'use strict';
+// Optional, cookieless usage counts; never read or send practice records.
+const statsKey = 'praktiki.analytics-consent.v1';
+const statsOpt = document.getElementById('stats-opt');
+const statsAllowed = () => {
+  try { return localStorage.getItem(statsKey)==='yes' && navigator.doNotTrack!=='1' && !navigator.globalPrivacyControl; }
+  catch { return false; }
+};
+function practiceStat(name) {
+  if (!statsAllowed() || !navigator.onLine || location.hostname!=='gusprojects.github.io') return;
+  if (name!=='opened' && name!=='completed') return;
+  const payload={website:'13283405-05de-4787-84f5-2c279dfe8534',hostname:'gusprojects.github.io',url:'/praktiki/003/',name:'practice_003_'+name};
+  fetch('https://gateway.umami.is/api/send',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,body:JSON.stringify({type:'event',payload})}).catch(()=>{});
+}
+function initPracticeStats() {
+  if (!statsOpt) return;
+  statsOpt.checked=statsAllowed();
+  if (navigator.doNotTrack==='1' || navigator.globalPrivacyControl) { statsOpt.disabled=true; return; }
+  statsOpt.addEventListener('change',()=>{
+    try { localStorage.setItem(statsKey,statsOpt.checked?'yes':'no'); }
+    catch { statsOpt.checked=false; return; }
+    if (statsOpt.checked) practiceStat('opened');
+  });
+  practiceStat('opened');
+}
+
 const $ = selector => document.querySelector(selector);
 const screenBody = $('#screen');
 const practice = $('#practice');
@@ -335,6 +360,7 @@ function finish() {
   data.plan = {items:data.draft.items.map(item=>item.skip ? {text:item.text,skip:true} : item)};
   data.draft = null;
   save();
+  practiceStat('completed');
   done();
 }
 function done() {
@@ -480,3 +506,4 @@ window.addEventListener('pageshow', event => {
   if (event.persisted && !store.failed) { data=store.read()||initial(); home(); }
 });
 home();
+initPracticeStats();

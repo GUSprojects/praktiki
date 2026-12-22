@@ -1,42 +1,57 @@
 'use strict';
 // Optional, cookieless usage counts; never read or send practice records.
-const statsKey = 'praktiki.analytics-consent.v1';
+const statsKey = 'praktiki.analytics-consent.v2';
+const statsPolicyVersion = '2026-12-22';
+const statsConsentDuration = 180*24*60*60*1000;
 const statsOpt = document.getElementById('stats-opt');
-const statsAllowed = () => {
-  try { return localStorage.getItem(statsKey)==='yes' && navigator.doNotTrack!=='1' && !navigator.globalPrivacyControl; }
-  catch { return false; }
-};
+function statsDecision() {
+  try {
+    const record=JSON.parse(localStorage.getItem(statsKey));
+    if (!record || record.version!==statsPolicyVersion || !Number.isFinite(record.at)) return null;
+    if (record.granted===false) return record;
+    if (record.granted===true && record.at<=Date.now() && Date.now()-record.at<statsConsentDuration) return record;
+  } catch {}
+  return null;
+}
+const statsAllowed = () => statsDecision()?.granted===true && navigator.doNotTrack!=='1' && !navigator.globalPrivacyControl;
 function practiceStat(name) {
   if (!statsAllowed() || !navigator.onLine || location.hostname!=='gusprojects.github.io') return;
-  if (name!=='opened' && name!=='completed') return;
+  if (name!=='opened' && name!=='completed' && name!=='consent_v2') return;
   const payload={website:'13283405-05de-4787-84f5-2c279dfe8534',hostname:'gusprojects.github.io',url:'/praktiki/003/',name:'practice_003_'+name};
   fetch('https://gateway.umami.is/api/send',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,body:JSON.stringify({type:'event',payload})}).catch(()=>{});
 }
 function initPracticeStats() {
   const settingsOpt=document.getElementById('stats-settings-opt');
   const prompt=statsOpt?.closest('.stats-choice');
-  if (!statsOpt || !settingsOpt || !prompt) return;
+  const decline=document.getElementById('stats-decline');
+  if (!statsOpt || !settingsOpt || !prompt || !decline) return;
   let opened=false;
+  const blocked=()=>navigator.doNotTrack==='1'||!!navigator.globalPrivacyControl;
+  function recordChoice(granted) {
+    if (granted && blocked()) return;
+    let saved=false;
+    try {
+      localStorage.setItem(statsKey,JSON.stringify({granted,version:statsPolicyVersion,at:Date.now()}));
+      saved=true;
+    } catch {}
+    if (saved && granted) practiceStat('consent_v2');
+    sync();
+  }
   function sync() {
     const enabled=statsAllowed();
-    const blocked=navigator.doNotTrack==='1'||!!navigator.globalPrivacyControl;
     statsOpt.checked=settingsOpt.checked=enabled;
-    statsOpt.disabled=settingsOpt.disabled=blocked;
-    prompt.hidden=enabled||blocked;
+    statsOpt.disabled=settingsOpt.disabled=blocked();
+    prompt.hidden=Boolean(statsDecision())||blocked();
     if (enabled && !opened && navigator.onLine) {
       opened=true;
       practiceStat('opened');
     }
   }
-  for (const input of [statsOpt,settingsOpt]) {
-    input.addEventListener('change',()=>{
-      try { localStorage.setItem(statsKey,input.checked?'yes':'no'); }
-      catch { /* No consent persists if storage is unavailable. */ }
-      sync();
-    });
-  }
-  window.addEventListener('storage',event=>{if(event.key===statsKey)sync()});
+  for (const input of [statsOpt,settingsOpt]) input.addEventListener('change',()=>recordChoice(input.checked));
+  decline.addEventListener('click',()=>recordChoice(false));
+  window.addEventListener('storage',event=>{if(event.key===statsKey||event.key===null)sync()});
   window.addEventListener('online',sync);
+  window.addEventListener('pageshow',sync);
   sync();
 }
 
